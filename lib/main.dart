@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'screens/home_page.dart';
 import 'screens/login_page.dart';
 
 // ── TP4 : Material 3 et Bascule de thème clair / sombre (Partie Bonus 4) ───────
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://xypipbewwacwsuaqmzxt.supabase.co',
+    anonKey: 'sb_publishable_7cMw4cFanIgn62DVt_f2QA_t8Kq6fwM',
+  );
+
   runApp(const MyApp());
 }
 
@@ -50,8 +59,26 @@ class MyApp extends StatelessWidget {
             ),
           ),
 
-          // Point d'entrée pour le TP4
-          home: const LoginPage(),
+          // Gestion automatique de la session avec Supabase Auth
+          home: StreamBuilder<AuthState>(
+            stream: Supabase.instance.client.auth.onAuthStateChange,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Scaffold(
+                  body: Center(
+                    child: Text('Erreur d’authentification'),
+                  ),
+                );
+              }
+
+              final session = Supabase.instance.client.auth.currentSession;
+              if (session != null) {
+                return const HomePage();
+              }
+
+              return const LoginPage();
+            },
+          ),
         );
       },
     );

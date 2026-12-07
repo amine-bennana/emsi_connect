@@ -1,0 +1,155 @@
+================================================================================
+                    EMSI - 5IIR DDSIO (2026/2027)
+         MODULE : DEVELOPPEMENT MULTI-PLATEFORME FLUTTER
+    TP6-2 : INTRODUCTION AU BaaS - SUPABASE (AUTH, POSTGRESQL, RLS, REALTIME)
+                         QUESTIONS & REPONSES
+================================================================================
+
+--------------------------------------------------------------------------------
+PARTIE VII — QUESTIONS DE SYNTHESE (PAGE 11 DU TP6-2)
+--------------------------------------------------------------------------------
+
+Question 1 : Quelle est la différence entre un backend classique et un BaaS ?
+----------------------------------------------------------------------------
+Réponse :
+- Backend classique : Le développeur ou l'équipe doit concevoir, développer, 
+  déployer et maintenir toute l'infrastructure serveur (API REST/GraphQL, 
+  gestion de l'authentification et des tokens JWT, configuration et administration 
+  de la base de données, stockage de fichiers, sécurité réseau, montée en charge).
+- BaaS (Backend as a Service) : Plateforme cloud prête à l'emploi (comme Firebase 
+  ou Supabase) qui expose directement ces fonctionnalités sous forme de services 
+  managés accessibles depuis l'application cliente (Flutter) via des SDK ou des API. 
+  Cela réduit fortement le temps de développement tout en déléguant l'hébergement 
+  et la maintenance de l'infrastructure.
+
+
+Question 2 : Quelle est la différence entre Firebase Authentication et Supabase Auth ?
+------------------------------------------------------------------------------------
+Réponse :
+- Firebase Authentication : Service propriétaire de Google intégré à l'écosystème 
+  Firebase. Les utilisateurs sont identifiés par un `uid` (String) géré dans la 
+  console Firebase et observés en Flutter via `authStateChanges()` (`Stream<User?>`).
+- Supabase Auth : Service open source basé sur GoTrue et directement intégré à 
+  PostgreSQL. Chaque utilisateur est stocké dans la table système `auth.users` 
+  avec un identifiant `UUID`, des métadonnées JSON (`userMetadata`, ex: `full_name`), 
+  et son identité est accessible directement dans les requêtes SQL et les politiques 
+  RLS via la fonction `auth.uid()`. En Flutter, l'état est observé via 
+  `onAuthStateChange` (`Stream<AuthState>`).
+
+
+Question 3 : Quelle est la différence entre Cloud Firestore et PostgreSQL ?
+---------------------------------------------------------------------------
+Réponse :
+- Cloud Firestore : Base de données NoSQL orientée documents. Les données sont 
+  stockées sous forme de collections contenant des documents JSON (schéma flexible, 
+  sans jointures SQL natives).
+- PostgreSQL (utilisé par Supabase) : Base de données relationnelle SQL robuste. 
+  Les données sont organisées en tables structurées avec schémas stricts, types 
+  de colonnes, contraintes d'intégrité (`NOT NULL`, `CHECK`, `PRIMARY KEY`) et 
+  jointures relationnelles via clés étrangères (`FOREIGN KEY`).
+
+
+Question 4 : Comment sont représentées les relations entre les données dans les deux plateformes ?
+--------------------------------------------------------------------------------------------------
+Réponse :
+- Dans Cloud Firestore (NoSQL) : Les relations sont gérées manuellement côté 
+  application en stockant l'identifiant d'un document ou d'un utilisateur dans 
+  un champ (ex: `'userId': uid`), ou en imbriquant des sous-collections. Il n'y a 
+  pas de contrainte d'intégrité référentielle native ni de suppression en cascade 
+  automatique.
+- Dans Supabase / PostgreSQL (SQL) : Les relations sont modélisées nativement 
+  par des clés étrangères (`REFERENCES ... ON DELETE CASCADE`). Par exemple, 
+  `tasks.user_id` référence `auth.users(id)` et `messages.conversation_id` 
+  référence `public.conversations(id)`, garantissant la cohérence des données 
+  et la suppression automatique en cascade.
+
+
+Question 5 : Quelle est la différence entre Firebase Security Rules et Row Level Security ?
+-------------------------------------------------------------------------------------------
+Réponse :
+- Firebase Security Rules : Règles déclaratives écrites dans un langage spécifique 
+  à Firebase (règles JSON/DSL) pour autoriser ou bloquer l'accès aux documents 
+  Firestore (`allow read, write: if request.auth.uid == resource.data.userId;`).
+- Row Level Security (RLS) : Mécanisme natif de PostgreSQL qui applique des 
+  politiques SQL (`CREATE POLICY ... FOR SELECT/INSERT/UPDATE/DELETE`) directement 
+  au niveau de chaque ligne d'une table en utilisant `auth.uid()`, `USING` (lignes 
+  existantes) et `WITH CHECK` (nouvelles valeurs).
+
+
+Question 6 : Pourquoi ne faut-il jamais intégrer une clé service_role dans Flutter ?
+-----------------------------------------------------------------------------------
+Réponse :
+La clé `service_role` (ou clé secrète) dispose de privilèges administrateur complets 
+et contourne intégralement les politiques Row Level Security (RLS). 
+Une application Flutter étant distribuée sur les appareils des utilisateurs (APK, 
+IPA, Web), toute clé intégrée dans le code client peut être extraite par 
+rétro-ingénierie. Si la clé `service_role` fuitait, n'importe qui pourrait lire, 
+modifier ou supprimer toutes les données de tous les utilisateurs. 
+Elle doit donc rester strictement côté serveur (backend FastAPI, Edge Functions), 
+tandis que l'application Flutter n'utilise que la clé publique (`anon` / Publishable Key).
+
+
+Question 7 : Quelle est la différence entre FutureBuilder et StreamBuilder ?
+----------------------------------------------------------------------------
+Réponse :
+- FutureBuilder : Consomme un `Future<T>`, c'est-à-dire une opération asynchrone 
+  ponctuelle qui retourne une seule valeur (ou erreur) puis se termine (ex: un appel 
+  `.select()` unique). Pour rafraîchir l'interface après une modification, il faut 
+  relancer manuellement la requête.
+- StreamBuilder : Écoute un `Stream<T>`, c'est-à-dire un flux continu d'événements 
+  dans le temps. À chaque changement (connexion/déconnexion avec `onAuthStateChange`, 
+  ou ajout/modification/suppression en base avec `.stream(primaryKey: ['id'])`), 
+  le `StreamBuilder` reconstruit automatiquement l'interface en temps réel.
+
+
+Question 8 : Quelle plateforme vous a semblé la plus simple à configurer ? Justifiez votre réponse.
+--------------------------------------------------------------------------------------------------
+Réponse :
+Supabase est généralement plus simple et rapide à configurer dans Flutter :
+- Il ne nécessite aucun outil CLI externe (pas besoin d'installer Node.js, 
+  `firebase-tools`, `flutterfire_cli`, ni de générer `firebase_options.dart` ou 
+  de modifier manuellement des fichiers natifs par plateforme).
+- Un seul package (`supabase_flutter`) regroupe l'authentification, la base de 
+  données, le temps réel et le stockage, initialisé en quelques lignes dans `main.dart` 
+  avec la `Project URL` et la clé publique.
+- Firebase reste toutefois très fluide une fois `flutterfire configure` configuré, 
+  notamment grâce à son intégration native avec Google et Android.
+
+
+Question 9 : Pourquoi avons-nous choisi de conserver Supabase pour les prochains TP ?
+-------------------------------------------------------------------------------------
+Réponse :
+1. Modèle relationnel PostgreSQL : Idéal pour structurer proprement les relations 
+   entre utilisateurs, conversations et messages via des clés étrangères.
+2. Sécurité RLS : Contrôle fin et natif de l'accès aux données par utilisateur.
+3. Ecosystème open source & IA : S'intègre naturellement avec des services Python / 
+   FastAPI, des LLM locaux (Ollama) et des outils d'IA, tout en offrant l'extension 
+   `pgvector` et la possibilité d'auto-hébergement.
+
+
+Question 10 : Quel sera le rôle des tables conversations et messages dans notre futur assistant intelligent ?
+-------------------------------------------------------------------------------------------------------------
+Réponse :
+- Table `conversations` : Représente chaque fil de discussion (session de chat) 
+  créé par un étudiant (`user_id` lié à `auth.users(id)`, avec un titre `title` 
+  et une date `created_at`). Un étudiant peut ainsi conserver et retrouver 
+  plusieurs conversations distinctes.
+- Table `messages` : Stocke l'historique complet des échanges à l'intérieur 
+  d'une conversation (`conversation_id` lié à `conversations(id)` en cascade). 
+  La colonne `role` (`'user'` ou `'assistant'`) permet de distinguer les questions 
+  posées par l'étudiant des réponses générées par l'assistant intelligent (Ollama/FastAPI), 
+  afin d'afficher le fil de discussion et de fournir le contexte au LLM.
+
+
+--------------------------------------------------------------------------------
+RESUME DE L'IMPLEMENTATION REALISEE DANS LE PROJET (TP6-2)
+--------------------------------------------------------------------------------
+- Dépendance ajoutée : `supabase_flutter` dans `pubspec.yaml`.
+- Initialisation & Session : `Supabase.initialize(...)` et `StreamBuilder<AuthState>` 
+  sur `onAuthStateChange` dans `lib/main.dart`.
+- Authentification : `signUp` (avec `full_name` dans `data`) dans `register_page.dart`, 
+  `signInWithPassword` dans `login_page.dart`, affichage profil/Drawer et `signOut()` 
+  dans `profile_page.dart` et `home_page.dart`.
+- CRUD Realtime : `lib/screens/tasks_page.dart` connecté à la table PostgreSQL 
+  `public.tasks` sécurisée par RLS (`insert`, `stream`, `update`, `delete`).
+================================================================================

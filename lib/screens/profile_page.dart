@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'student_details_page.dart';
 
 // ── TP5 Bonus B : ProfilePage converti en StatefulWidget ──────────────────────
@@ -90,6 +91,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final user = Supabase.instance.client.auth.currentUser;
+    final displayName =
+        (user?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true
+            ? user!.userMetadata!['full_name'] as String
+            : _studentName;
+    final displayEmail = user?.email ?? 'amine.bennana@example.com';
+    final displayUid = user?.id ?? 'Non connecté';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -163,7 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 16),
 
               // ── 3. Informations avec icônes en Row (Partie 5.3 & 5.4) ─
-              _buildInfoRow(Icons.person, 'Nom', _studentName),
+              _buildInfoRow(Icons.person, 'Nom', displayName),
               const SizedBox(height: 10),
               _buildInfoRow(Icons.school, 'Filière', _program),
               const SizedBox(height: 10),
@@ -172,7 +181,9 @@ class _ProfilePageState extends State<ProfilePage> {
               _buildInfoRow(
                   Icons.calendar_month, 'Année universitaire', '2026–2027'),
               const SizedBox(height: 10),
-              _buildInfoRow(Icons.email, 'Email', 'amine.bennana@example.com'),
+              _buildInfoRow(Icons.email, 'Email', displayEmail),
+              const SizedBox(height: 10),
+              _buildInfoRow(Icons.fingerprint, 'ID utilisateur', displayUid),
 
               const SizedBox(height: 20),
 
@@ -225,7 +236,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       context,
                       MaterialPageRoute(
                         builder: (context) => StudentDetailsPage(
-                          studentName: _studentName,
+                          studentName: displayName,
                           program: _program,
                         ),
                       ),

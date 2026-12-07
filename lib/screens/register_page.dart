@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import '../utils/validators.dart';
 
@@ -27,6 +28,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool _showPassword = false;
   bool _showConfirm = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -39,24 +41,23 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_outline, color: Colors.white),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text('Formulaire valide — compte non créé'),
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              color: Colors.white,
             ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.green.shade700,
+        backgroundColor:
+            isError ? Colors.red.shade700 : Colors.green.shade700,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -64,6 +65,45 @@ class _RegisterPageState extends State<RegisterPage> {
         duration: const Duration(seconds: 3),
       ),
     );
+  }
+
+  Future<void> _submit() async {
+    if (_isLoading || !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final supabase = Supabase.instance.client;
+      final response = await supabase.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        data: {
+          'full_name': _nameController.text.trim(),
+        },
+      );
+
+      if (!mounted) return;
+
+      if (response.session == null) {
+        _showSnack(
+          'Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse.',
+        );
+      } else {
+        _showSnack('Compte créé avec succès !');
+      }
+
+      Navigator.pop(context);
+    } on AuthException catch (e) {
+      _showSnack(e.message, isError: true);
+    } catch (e) {
+      _showSnack('Erreur lors de l\'inscription : $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -231,20 +271,26 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     // ── Bouton « Créer mon compte » ─────────────────────────
                     ElevatedButton(
-                      onPressed: _submit,
+                      onPressed: _isLoading ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text(
-                        'Créer mon compte',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Créer mon compte',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                     const SizedBox(height: 12),
 

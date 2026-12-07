@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import 'about_page.dart';
 import 'courses_page.dart';
@@ -6,6 +7,7 @@ import 'login_page.dart';
 import 'multimedia_page.dart';
 import 'profile_page.dart';
 import 'settings_page.dart';
+import 'tasks_page.dart';
 
 // ── Partie 7 du TP4 : GridView adaptatif sur HomePage ─────────────────────────
 // - Remplacement des Row par GridView.count
@@ -21,6 +23,12 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final user = Supabase.instance.client.auth.currentUser;
+    final accountName =
+        (user?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true
+            ? user!.userMetadata!['full_name'] as String
+            : 'Étudiant EMSI';
+    final accountEmail = user?.email ?? 'etudiant@emsi.ma';
 
     return Scaffold(
       // ── AppBar ──────────────────────────────────────────────────────────
@@ -73,8 +81,8 @@ class HomePage extends StatelessWidget {
           children: [
             UserAccountsDrawerHeader(
               decoration: BoxDecoration(color: colors.primary),
-              accountName: const Text('Étudiant EMSI'),
-              accountEmail: const Text('etudiant@emsi.ma'),
+              accountName: Text(accountName),
+              accountEmail: Text(accountEmail),
               currentAccountPicture: CircleAvatar(
                 backgroundColor: colors.onPrimary,
                 child: Icon(Icons.person, color: colors.primary),
@@ -156,15 +164,9 @@ class HomePage extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Déconnexion'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginPage(),
-                  ),
-                  (route) => false,
-                );
+                await Supabase.instance.client.auth.signOut();
               },
             ),
           ],
@@ -266,9 +268,10 @@ class HomePage extends StatelessWidget {
                         icon: Icons.task_alt,
                         label: 'Mes tâches',
                         onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Section Mes tâches bientôt disponible'),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const TasksPage(),
                             ),
                           );
                         },
