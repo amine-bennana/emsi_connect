@@ -54,3 +54,6 @@ backend/__pycache__/
 
 # Subject PDFs
 *.pdf
+
+# Local explanation notes
+explain-tp7.txt
