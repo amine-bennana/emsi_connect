@@ -51,3 +51,6 @@ app.*.map.json
 backend/.env
 backend/.venv/
 backend/__pycache__/
+
+# Subject PDFs
+*.pdf
