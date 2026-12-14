@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import 'about_page.dart';
+import 'conversations_page.dart';
 import 'courses_page.dart';
 import 'login_page.dart';
 import 'multimedia_page.dart';
@@ -156,6 +157,20 @@ class HomePage extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const AboutPage(),
+                  ),
+                );
+              },
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.smart_toy_outlined),
+              title: const Text('Assistant IA'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ConversationsPage(),
                   ),
                 );
               },

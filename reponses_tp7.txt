@@ -1,0 +1,179 @@
+================================================================================
+                    EMSI - 5IIR DDSIO (2026/2027)
+         MODULE : DEVELOPPEMENT MULTI-PLATEFORME FLUTTER
+  TP7 : ARCHITECTURE MVVM, RIVERPOD & ASSISTANT IA (OLLAMA/GROQ + FASTAPI)
+                         QUESTIONS & REPONSES
+================================================================================
+
+--------------------------------------------------------------------------------
+PARTIE XII — QUESTIONS DE COMPREHENSION (PAGES 31-32 DU TP7)
+--------------------------------------------------------------------------------
+
+Question 1 : Qu'est-ce que l'architecture MVVM et pourquoi l'avons-nous introduite dans EMSI Connect ?
+---------------------------------------------------------------------------------------------------
+Réponse :
+MVVM (Model – View – ViewModel) est une architecture logicielle qui sépare 
+clairement les responsabilités au sein d'une application :
+- Les données métier (Model) sont isolées de l'interface.
+- L'interface graphique (View) se concentre uniquement sur l'affichage et les 
+  interactions utilisateur.
+- La logique de présentation et la gestion d'état (ViewModel) orchestrent les 
+  traitements entre la vue et les sources de données.
+
+Nous l'avons introduite dans EMSI Connect car l'assistant IA combine plusieurs 
+responsabilités complexes (accès Supabase, appels HTTP vers FastAPI, gestion des 
+états de chargement/streaming/erreur). Sans MVVM, tout le code serait mélangé 
+dans un seul widget, rendant l'application difficile à lire, maintenir et tester.
+
+
+Question 2 : Quelle est la différence entre un Model, une View, un ViewModel, un Repository et un Service ?
+-----------------------------------------------------------------------------------------------------------
+Réponse :
+- Model (`conversation.dart`, `message.dart`) : Représente les structures de 
+  données manipulées par l'application et leur conversion JSON (`fromJson`, `toChatJson`).
+- View (`conversations_page.dart`, `chat_page.dart`) : Interface graphique Flutter 
+  qui observe l'état et transmet les actions utilisateur.
+- ViewModel (`chat_viewmodel.dart`) : Intermédiaire contenant la logique de 
+  présentation (chargement des messages, envoi d'une question, gestion de l'état 
+  `ChatState` avec chargement, streaming et erreurs).
+- Repository (`chat_repository.dart`) : Centralise l'accès aux données persistantes 
+  (requêtes vers les tables `conversations` et `messages` de Supabase).
+- Service (`api_service.dart`) : Gère la communication avec un système externe 
+  (appels HTTP vers le backend Python FastAPI).
+
+
+Question 3 : Quelle est la différence entre setState() et Riverpod ?
+--------------------------------------------------------------------
+Réponse :
+- `setState()` : Mécanisme intégré à `StatefulWidget` pour gérer un état local 
+  propre à un seul widget. Dès que plusieurs écrans ou composants doivent partager 
+  ou observer un même état, `setState()` oblige à faire remonter l'état et passer 
+  de nombreux paramètres dans les constructeurs.
+- Riverpod : Bibliothèque globale de gestion d'état et d'injection de dépendances. 
+  Les états et dépendances sont définis dans des providers indépendants des widgets, 
+  accessibles et observables depuis n'importe quel écran de l'application, avec 
+  libération automatique (`autoDispose`) lorsqu'ils ne sont plus utilisés.
+
+
+Question 4 : Quel est le rôle de ProviderScope, ref.watch() et ref.read() ?
+---------------------------------------------------------------------------
+Réponse :
+- `ProviderScope` : Widget racine (placé autour de `MyApp()` dans `main.dart`) 
+  qui crée et stocke le conteneur de tous les providers Riverpod.
+- `ref.watch()` : Observe un provider dans la méthode `build()` et reconstruit 
+  automatiquement le widget dès que la valeur ou l'état exposé change.
+- `ref.read()` : Lit la valeur d'un provider ou accède à son `.notifier` de 
+  manière ponctuelle sans s'abonner aux changements (utilisé dans les callbacks 
+  comme `onPressed` ou `initState`).
+
+
+Question 5 : Pourquoi utilisons-nous un provider de type family pour gérer les conversations ?
+----------------------------------------------------------------------------------------------
+Réponse :
+Parce que l'application gère plusieurs conversations distinctes, chacune identifiée 
+par son propre `conversationId` (`String`). 
+Le modificateur `.family` (`NotifierProvider.autoDispose.family<ChatViewModel, ChatState, String>`) 
+permet de paramétrer le provider par `conversationId` afin de créer et isoler 
+une instance de `ChatViewModel` et un `ChatState` indépendant pour chaque conversation.
+
+
+Question 6 : Qu'est-ce qu'un LLM et quelle est la différence entre entraînement et inférence ?
+----------------------------------------------------------------------------------------------
+Réponse :
+Un LLM (Large Language Model) est un modèle d'intelligence artificielle entraîné 
+sur de très grands corpus de textes, capable de comprendre du langage naturel et 
+de générer des réponses cohérentes token par token selon le contexte fourni.
+- Entraînement : Phase lourde et coûteuse consistant à construire le modèle à 
+  partir de milliards de données en ajustant ses poids/paramètres internes.
+- Inférence : Phase d'utilisation d'un modèle déjà préentraîné (paramètres figés) 
+  pour générer une réponse à partir d'un prompt utilisateur. Dans ce TP, nous 
+  effectuons uniquement de l'inférence.
+
+
+Question 7 : Quelle est la différence entre Ollama et Qwen ?
+------------------------------------------------------------
+Réponse :
+- Ollama : Outil / moteur d'exécution local permettant de télécharger, gérer et 
+  exécuter des modèles de langage sur sa propre machine (et d'exposer une API locale).
+- Qwen (`qwen2.5:1.5b`) : Famille de modèles de langage (LLM) développée par Alibaba, 
+  qui est exécutée *à travers* Ollama (au même titre que Llama, Mistral ou Gemma).
+  *(Note pratique : dans notre environnement à espace disque limité, le backend 
+  FastAPI peut également appeler un modèle équivalent hébergé sur Groq comme 
+  `openai/gpt-oss-20b` sans changer l'architecture Flutter.)*
+
+
+Question 8 : Pourquoi utilisons-nous FastAPI alors qu'Ollama possède déjà une API ?
+----------------------------------------------------------------------------------
+Réponse :
+FastAPI sert de passerelle backend intermédiaire (BFF / API métier) entre Flutter 
+et le moteur LLM afin de :
+1. Centraliser et protéger le `SYSTEM_PROMPT` (règles académiques de l'assistant) 
+   côté serveur sans l'exposer dans le client Flutter.
+2. Valider strictement les requêtes entrantes avec Pydantic (`ChatRequest`, longueur 
+   des messages, rôles autorisés).
+3. Fixer les paramètres de génération (`temperature`, `top_p`, nombre max de tokens) 
+   et uniformiser la gestion des erreurs HTTP (502, 503, 504) ainsi que le CORS.
+4. Préparer l'ajout futur de la recherche documentaire (RAG avec ChromaDB / pgvector) 
+   dans le TP suivant, sans modifier l'architecture Flutter.
+
+
+Question 9 : Quels sont les rôles de HTTP et JSON dans notre application ?
+--------------------------------------------------------------------------
+Réponse :
+- HTTP (HyperText Transfer Protocol) : Protocole de communication client-serveur 
+  permettant à l'application Flutter (Dart) d'envoyer des requêtes (`POST /chat` 
+  ou `POST /chat/stream`, `GET /health`) au serveur FastAPI (Python) et de recevoir 
+  ses réponses ou codes d'erreur.
+- JSON (JavaScript Object Notation) : Format textuel standardisé et indépendant 
+  du langage qui permet d'échanger des données structurées (`messages`, `role`, 
+  `content`, `answer`, ou chunks NDJSON) entre Dart et Python via `jsonEncode` / `jsonDecode`.
+
+
+Question 10 : Expliquez les paramètres temperature, top_p et num_predict.
+-------------------------------------------------------------------------
+Réponse :
+- `temperature` (ex: `0.3`) : Contrôle le degré de créativité / aléatoire des choix 
+  de tokens. Plus elle est basse, plus les réponses sont déterministes, stables 
+  et factuelles ; plus elle est élevée, plus elles sont variées et créatives.
+- `top_p` (ex: `0.9` — *nucleus sampling*) : Limite la sélection du prochain token 
+  au plus petit ensemble de candidats dont la probabilité cumulée atteint `p`.
+- `num_predict` (ou `max_tokens`) : Plafond maximal du nombre de tokens que le 
+  modèle est autorisé à générer pour une réponse, évitant les réponses trop longues.
+
+
+Question 11 : Pourquoi devons-nous transmettre l'historique des messages au LLM ? Quel est le rôle de Supabase dans cette opération ?
+------------------------------------------------------------------------------------------------------------------------------------
+Réponse :
+Les LLM sont *stateless* (sans mémoire intrinsèque entre deux requêtes HTTP). 
+Pour que l'assistant comprenne le contexte et les références aux messages précédents 
+(ex : « Donne-moi la correction du deuxième exercice »), il faut lui renvoyer 
+l'historique récent de la conversation (les 20 derniers messages) à chaque appel.
+Supabase joue le rôle de mémoire persistante : il stocke chaque conversation 
+(`conversations`) et chaque message (`messages`) en base PostgreSQL, permettant 
+de recharger l'historique complet même après redémarrage de l'application.
+
+
+Question 12 : Quelle est la différence entre une réponse classique et une réponse streamée ?
+--------------------------------------------------------------------------------------------
+Réponse :
+- Réponse classique (`POST /chat`) : Le serveur attend que le LLM ait généré 
+  l'intégralité du texte avant de renvoyer un unique objet JSON `{"answer": "..."}`. 
+  L'utilisateur patiente devant un indicateur de chargement jusqu'à la fin.
+- Réponse streamée (`POST /chat/stream`) : Le serveur renvoie progressivement chaque 
+  fragment de texte (token / chunk NDJSON) dès sa production via `StreamingResponse`. 
+  Flutter les lit avec un `Stream<String>` (`await for`) et les affiche en direct, 
+  ce qui réduit fortement le temps d'attente perçu par l'utilisateur.
+
+
+Question 13 : Pourquoi notre assistant ne connaît-il pas nécessairement le contenu de nos supports pédagogiques ? Proposez une solution.
+-----------------------------------------------------------------------------------------------------------------------------------------
+Réponse :
+Un LLM préentraîné ne connaît que les données publiques sur lesquelles il a été 
+entraîné à une date donnée ; il n'a pas accès aux documents privés ou spécifiques 
+d'un cours (PDF des TP EMSI, syllabus, cours internes).
+Solution : Utiliser une architecture **RAG (Retrieval-Augmented Generation)**. 
+Lorsqu'un étudiant pose une question, le backend FastAPI recherche d'abord les 
+passages pertinents dans une base vectorielle (comme **ChromaDB** ou **pgvector** 
+dans PostgreSQL) contenant les supports de cours indexés, puis injecte ces extraits 
+dans le prompt envoyé au LLM afin qu'il formule sa réponse à partir du cours réel.
+================================================================================

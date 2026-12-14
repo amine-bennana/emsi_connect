@@ -1,0 +1,89 @@
+================================================================================
+EXPLICATION DU TP 7 : EMSI CONNECT - FLUTTER
+ARCHITECTURE MVVM, RIVERPOD ET ASSISTANT IA (FASTAPI + GROQ / OLLAMA)
+================================================================================
+
+1. ARCHITECTURE MVVM + RIVERPOD DANS FLUTTER
+--------------------------------------------------------------------------------
+A) Séparation des responsabilités (couches dans `lib/`) :
+   1. `lib/models/` :
+      - `conversation.dart` (`Conversation`) : Modélise une session de chat
+        (`id`, `userId`, `title`, `createdAt`) avec `fromJson()`.
+      - `message.dart` (`Message`) : Modélise un message (`id`, `conversationId`,
+        `role`, `content`, `createdAt`), le getter `isUser` et `toChatJson()`.
+   2. `lib/repositories/chat_repository.dart` (`ChatRepository`) :
+      - Centralise toutes les requêtes Supabase sur les tables `conversations`
+        et `messages` (`getConversations`, `createConversation`,
+        `deleteConversation`, `getMessages`, `addMessage`).
+   3. `lib/services/api_service.dart` (`ApiService`) :
+      - Gère la communication HTTP/JSON avec le backend Python FastAPI :
+        * `sendMessage()` -> `POST /chat` (réponse complète)
+        * `sendMessageStream()` -> `POST /chat/stream` (flux NDJSON `Stream<String>`)
+   4. `lib/providers/chat_providers.dart` :
+      - Expose les dépendances via Riverpod : `chatRepositoryProvider`,
+        `apiServiceProvider` et `conversationsProvider` (`FutureProvider.autoDispose`).
+   5. `lib/viewmodels/chat_viewmodel.dart` (`ChatViewModel` + `ChatState`) :
+      - Orchestre le cycle d'envoi d'une question :
+        1) Enregistre la question utilisateur dans Supabase
+        2) Met à jour l'état local immédiatement
+        3) Envoie les 20 derniers messages au backend FastAPI
+        4) Reçoit les fragments en streaming (`streamingText`) et met à jour l'UI
+        5) Enregistre la réponse complète de l'assistant dans Supabase
+      - Exposé via `NotifierProvider.autoDispose.family<ChatViewModel, ChatState, String>`
+        pour isoler chaque conversation par son `conversationId`.
+   6. `lib/screens/` (Couche View) :
+      - `conversations_page.dart` (`ConsumerWidget`) : Liste, crée et supprime
+        les conversations Supabase via `conversationsProvider`.
+      - `chat_page.dart` (`ConsumerStatefulWidget`) : Affiche les bulles de chat
+        (utilisateur à droite, assistant à gauche), la bulle de streaming en
+        direct, les erreurs avec bouton *Actualiser*, et la saisie.
+      - `home_page.dart` : Ajoute l'entrée « Assistant IA » dans le Drawer.
+
+B) Configuration globale dans `lib/main.dart` :
+   - Dépendances ajoutées dans `pubspec.yaml` : `flutter_riverpod: ^3.5.0` et
+     `http: ^1.6.0`.
+   - `MyApp()` est enveloppé dans `ProviderScope(child: MyApp())` dans `main()`.
+
+
+================================================================================
+2. BACKEND PYTHON FASTAPI (`backend/`)
+================================================================================
+A) Environnement virtuel & dépendances :
+   - Dossier `backend/.venv` isolant `fastapi`, `uvicorn`, `httpx` et `python-dotenv`
+     (listés dans `backend/requirements.txt`).
+   - Clé API et modèle configurés dans `backend/.env` (ignoré par `.gitignore`).
+
+B) Service LLM (`backend/groq_service.py`) :
+   - Remplace l'appel local Ollama (`127.0.0.1:11434`) par l'API Groq
+     (`https://api.groq.com/openai/v1/chat/completions`) avec le modèle
+     `openai/gpt-oss-20b` (adapté aux postes avec espace disque limité).
+   - Injecte le `SYSTEM_PROMPT` académique EMSI Connect (réponses en français,
+     pédagogiques, <= 200 mots, refus poli des sujets hors contexte académique).
+   - Expose deux fonctions asynchrones :
+     * `generate_answer(messages)` : requête standard (`stream: False`).
+     * `generate_answer_stream(messages)` : lecture SSE via `client.stream()` et
+       réémission au format NDJSON (`{"chunk": "..."}`).
+
+C) API HTTP FastAPI (`backend/main.py`) :
+   - `CORSMiddleware` configuré avec `allow_origin_regex` pour accepter tous
+     les ports locaux `localhost` / `127.0.0.1` utilisés par Flutter Web.
+   - Validation Pydantic stricte (`ChatMessage`, `ChatRequest`).
+   - Endpoints :
+     * `GET /health` -> `{"status": "ok"}`
+     * `POST /chat` -> réponse JSON complète `{"answer": "..."}`
+     * `POST /chat/stream` -> flux `StreamingResponse` (`application/x-ndjson`)
+
+
+================================================================================
+3. COMMANDES POUR LANCER L'APPLICATION COMPLETE
+================================================================================
+1. Terminal 1 — Backend FastAPI :
+   ```powershell
+   cd backend
+   .\.venv\Scripts\python.exe -m uvicorn main:app --reload
+   ```
+2. Terminal 2 — Application Flutter Web :
+   ```powershell
+   flutter run -d chrome --web-port=3000
+   ```
+================================================================================
